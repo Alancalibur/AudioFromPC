@@ -17,6 +17,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,7 +35,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.audiofrompc.model.AudioTrackState
 import com.example.audiofrompc.model.ReceiverStatus
+import java.util.Locale
 
 @Composable
 fun ReceiverScreen(viewModel: MainViewModel) {
@@ -149,7 +152,7 @@ fun ReceiverScreen(viewModel: MainViewModel) {
                 HorizontalDivider()
 
                 // Session ID, Sequence, Sample Position
-                StatRow("Session ID:", if (stats.sessionId != 0L) "0x${longToHex(stats.sessionId)} ($stats.sessionId)" else "None")
+                StatRow("Session ID:", if (stats.sessionId != 0L) "0x${longToHex(stats.sessionId)} (${stats.sessionId})" else "None")
                 StatRow("Sequence:", if (stats.highestSequence >= 0) "${stats.highestSequence}" else "N/A")
                 StatRow("Sample Position:", if (stats.highestSamplePosition >= 0) "${stats.highestSamplePosition}" else "N/A")
 
@@ -167,6 +170,106 @@ fun ReceiverScreen(viewModel: MainViewModel) {
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+            }
+        }
+
+        // PCM16 Stereo Extraction Verification Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "PCM16 Stereo Extraction",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                HorizontalDivider()
+
+                StatRow("Frames / Packet:", if (stats.packetsReceived > 0) "${stats.pcmFrameCount}" else "N/A")
+                StatRow(
+                    "Peak Level:",
+                    "${formatLevel(stats.peakLevel)} (${stats.peakRaw})"
+                )
+                StatRow(
+                    "RMS Level:",
+                    "${formatLevel(stats.rmsLevel)} (${formatRaw(stats.rmsRaw)})"
+                )
+                StatRow(
+                    "Avg Abs Amplitude:",
+                    "${formatLevel(stats.avgAbsAmplitude)} (${formatRaw(stats.avgAbsRaw)})"
+                )
+
+                HorizontalDivider()
+
+                StatRow(
+                    "Left (Peak / RMS / Avg):",
+                    "${formatLevel(stats.leftPeakLevel)} / ${formatLevel(stats.leftRmsLevel)} / ${formatLevel(stats.leftAvgAbsAmplitude)}"
+                )
+                LinearProgressIndicator(
+                    progress = { stats.leftRmsLevel.toFloat().coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                )
+
+                StatRow(
+                    "Right (Peak / RMS / Avg):",
+                    "${formatLevel(stats.rightPeakLevel)} / ${formatLevel(stats.rightRmsLevel)} / ${formatLevel(stats.rightAvgAbsAmplitude)}"
+                )
+                LinearProgressIndicator(
+                    progress = { stats.rightRmsLevel.toFloat().coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                )
+
+                StatRow(
+                    "First Frame (L, R):",
+                    if (stats.packetsReceived > 0) "${stats.sampleLeft0}, ${stats.sampleRight0}" else "N/A"
+                )
+            }
+        }
+
+        // AudioTrack Playback Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "AudioTrack Playback (48 kHz Stereo PCM16)",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                HorizontalDivider()
+
+                StatRow(
+                    "AudioTrack Initialized:",
+                    if (stats.audioTrackInitialized) "Yes" else "No",
+                    isAlert = stats.audioTrackState == AudioTrackState.ERROR
+                )
+                StatRow(
+                    "AudioTrack State:",
+                    stats.audioTrackState.label,
+                    isAlert = stats.audioTrackState == AudioTrackState.ERROR
+                )
+                StatRow(
+                    "Playback Packets Submitted:",
+                    "${stats.playbackPacketsSubmitted}"
+                )
+                StatRow(
+                    "Playback Bytes Submitted:",
+                    "${stats.playbackBytesSubmitted} (${formatBytes(stats.playbackBytesSubmitted)})"
+                )
             }
         }
 
@@ -224,10 +327,18 @@ private fun longToHex(value: Long): String {
     return java.lang.Long.toHexString(value).uppercase()
 }
 
+private fun formatLevel(level: Double): String {
+    return String.format(Locale.US, "%.4f", level)
+}
+
+private fun formatRaw(raw: Double): String {
+    return String.format(Locale.US, "%.1f", raw)
+}
+
 private fun formatBytes(bytes: Long): String {
     return when {
         bytes < 1024 -> "$bytes B"
-        bytes < 1024 * 1024 -> String.format("%.2f KB", bytes / 1024.0)
-        else -> String.format("%.2f MB", bytes / (1024.0 * 1024.0))
+        bytes < 1024 * 1024 -> String.format(Locale.US, "%.2f KB", bytes / 1024.0)
+        else -> String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
     }
 }

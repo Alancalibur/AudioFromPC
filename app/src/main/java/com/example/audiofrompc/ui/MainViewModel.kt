@@ -2,6 +2,7 @@ package com.example.audiofrompc.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audiofrompc.audio.AndroidAudioTrackOutput
 import com.example.audiofrompc.model.ReceiverStats
 import com.example.audiofrompc.model.ReceiverStatus
 import com.example.audiofrompc.net.UdpReceiver
@@ -10,7 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 class MainViewModel : ViewModel() {
 
     private val udpReceiver = UdpReceiver(
-        scope = viewModelScope
+        scope = viewModelScope,
+        audioOutputFactory = { AndroidAudioTrackOutput() }
     )
 
     val stats: StateFlow<ReceiverStats> = udpReceiver.statsFlow
