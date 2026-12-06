@@ -1,84 +1,301 @@
-# AudioFromPC - Android UDP Audio Receiver
+Absolutely. Since this is a personal engineering project, I'd write the README like a real GitHub project rather than a university report.
 
-An Android application built with Kotlin, Coroutines, and Jetpack Compose for receiving low-latency real-time PCM audio streams from a PC via UDP datagrams.
+AudioFromPC
 
----
+Low-latency real-time audio streaming from Windows to Android over UDP.
 
-## 🚀 What's New / Comparison with Original Repository
+Overview
 
-Compared to the initial commit of [Alancalibur/AudioFromPC](https://github.com/Alancalibur/AudioFromPC), this updated version transitions the project from a purely diagnostic network packet logger into a fully functional **real-time low-latency audio receiver and playback engine**.
+AudioFromPC is a personal networking and audio systems project that streams live system audio from a Windows PC to an Android device over a local network.
 
-### Summary of Enhancements
+The project captures audio using Windows WASAPI loopback capture, packetizes the PCM audio into a custom binary protocol, transmits the stream via UDP, and reconstructs and plays the audio on Android using AudioTrack.
 
-| Feature | Base Commit (`506f920`) | Current Version |
-| :--- | :--- | :--- |
-| **Audio Playback** | ❌ None (Network transport stats only) | ✅ **Live 48 kHz Stereo AudioTrack Playback Engine** |
-| **PCM Decoding** | ❌ Raw byte buffer tracking | ✅ **PCM16 Little-Endian Extraction & Verification** |
-| **Audio Level Metering** | ❌ None | ✅ **Real-Time Peak, RMS, & Channel VU Metering** |
-| **Playback Stats UI** | ❌ Transport stats only | ✅ **Dedicated PCM Extraction & AudioTrack Status Cards** |
-| **Testing** | ⚠️ Basic parser unit tests | ✅ **Full Unit Test Suite (AudioTrack output & PCM Extractor)** |
+The primary objective was to explore low-latency audio transport, networking, packet-based communication, and real-time playback while keeping the protocol simple and transparent.
 
----
+Features
+Windows Transmitter
+WASAPI loopback audio capture
+48 kHz stereo PCM audio
+Custom UDP transport protocol
+Sequence tracking
+Sample-position tracking
+Session identification
+Real-time packet transmission
+Android Receiver
+UDP socket receiver
+Protocol validation
+Packet parsing
+Sequence tracking
+Duplicate detection
+Out-of-order detection
+PCM16 stereo extraction
+Real-time audio level metrics
+Audio playback using AudioTrack
+Diagnostics
+Packets received
+Invalid packets
+Duplicate packets
+Out-of-order packets
+Session ID
+Sequence number
+Sample position
+Sender timestamp
+Bytes received
+Audio RMS level
+Peak level
+Average absolute amplitude
+AudioTrack state
+Playback packet counters
+System Architecture
+Windows PC
+    │
+    │ WASAPI Loopback
+    ▼
+PCM16 Stereo Audio
+    │
+    │ Packetization
+    ▼
+UDP Datagram
+    │
+    │ Wi‑Fi / LAN
+    ▼
+Android Receiver
+    │
+    │ Protocol Validation
+    ▼
+PCM Extraction
+    │
+    │ AudioTrack
+    ▼
+Phone Speaker
 
-## 🎧 Architecture & Features
+Audio Format
+Parameter	ValueSample Rate	48 kHz
+Channels	Stereo
+Encoding	PCM16
+Endianness	Little Endian
+Frames Per Packet	240
+Payload Size	960 bytes
+Packet Duration
 
-### 1. Low-Latency Audio Playback (`com.example.audiofrompc.audio`)
-- **`AudioOutput` Interface**: Abstraction layer for audio output hardware lifecycle (`initializeAndStart`, `write`, `stop`, `release`).
-- **`AndroidAudioTrackOutput`**: High-performance streaming `AudioTrack` configured for **48 kHz, 16-bit PCM, Stereo**.
-- **Thread Safety**: Synchronized playback lifecycle preventing race conditions between socket coroutines and UI updates.
+Each packet contains:
 
-### 2. PCM16 Extraction & Metering (`com.example.audiofrompc.parser.PcmSampleExtractor`)
-- Extracts 16-bit signed little-endian PCM stereo samples (240 frames / 960 bytes per packet).
-- Calculates per-channel (Left / Right) and overall audio metrics:
-  - **Peak Level**: Peak sample magnitude (raw & normalized `0.0` - `1.0`).
-  - **RMS Level**: Root Mean Square signal energy.
-  - **Average Absolute Amplitude**: Overall signal level.
+240 frames
 
-### 3. Jetpack Compose Real-Time UI (`com.example.audiofrompc.ui`)
-- **Transport Statistics**: Live packet count, bitrate, sequence tracking, duplicate detection, and out-of-order stats.
-- **PCM16 Stereo Extraction Card**: Visual representation of audio signal energy with live dual-channel `LinearProgressIndicator` level bars.
-- **AudioTrack Playback Card**: Displays initialization state, active state (`PLAYING`, `PAUSED`, `STOPPED`, `ERROR`), and submitted playback statistics.
 
----
+At:
 
-## 📡 Protocol Specification
+48,000 frames/second
 
-- **Transport**: UDP IPv4 / IPv6
-- **Default Port**: `4000`
-- **Datagram Size**: `1000` bytes (Fixed)
-  - **Header**: `40` bytes
-    - Magic Bytes: `0x41 0x55 0x44 0x4F` ("AUDO")
-    - Version: `0x01`
-    - Channels: `2` (Stereo)
-    - Bit Depth: `16` bit PCM
-    - Sample Rate: `48,000` Hz
-    - Sequence Number: 64-bit Big-Endian UInt
-    - Sample Position: 64-bit Big-Endian UInt
-    - Timestamp: 64-bit Big-Endian UInt (nanoseconds)
-    - Session ID: 64-bit Big-Endian UInt
-  - **Payload**: `960` bytes (240 stereo frames = 5 ms at 48 kHz)
 
----
+Packet duration:
 
-## 🧪 Testing
+240 / 48,000
+≈ 5 ms
 
-Run unit tests via Gradle:
-```bash
-./gradlew test
-```
+Protocol
+Datagram Size
+1000 bytes
 
-Included unit test coverage:
-- `PacketParserTest`: Validates 40-byte binary header parsing & error conditions.
-- `PcmSampleExtractorTest`: Validates PCM16 Little-Endian sample decoding, stereo channel separation, and RMS/Peak metric calculations.
-- `SequenceWraparoundTest`: Verifies 32-bit/64-bit sequence difference checks.
-- `UdpReceiverPlaybackTest`: Tests end-to-end integration between UDP packet reception and `AudioOutput`.
+Header
+40 bytes
 
----
+PCM Payload
+960 bytes
 
-## 🛠 Tech Stack
+Header Layout
+Offset  Size  Field
 
-- **Language**: Kotlin
-- **UI Framework**: Jetpack Compose (Material 3)
-- **Concurrency**: Kotlin Coroutines & `StateFlow`
-- **Audio System**: Android Native `AudioTrack` API (`USAGE_MEDIA`, `CONTENT_TYPE_MUSIC`)
-- **Target SDK**: Android 35 (Minimum SDK 24)
+0       4     Magic ("AUDP")
+4       1     Version
+5       1     Header Size
+6       2     Flags
+8       8     Session ID
+16      4     Sequence Number
+20      8     Sample Position
+28      8     Sender Timestamp
+36      2     Payload Size
+38      2     Reserved
+40      960   PCM Payload
+
+Validation Performed
+Protocol Validation
+
+Receiver validates:
+
+Magic value
+Version
+Datagram size
+Header size
+Flags
+Payload size
+Reserved field
+Sample-position alignment
+
+Invalid packets are rejected and tracked.
+
+Sequence Validation
+
+Receiver tracks:
+
+Highest sequence number
+Duplicate packets
+Out-of-order packets
+
+Wraparound behavior for 32-bit sequence numbers has been tested.
+
+PCM Validation
+
+Verified:
+
+PCM16 signed samples
+Little-endian decoding
+Stereo LRLR interleaving
+Frame count consistency
+RMS calculation
+Peak detection
+Average amplitude measurement
+Testing
+Unit Tests
+
+Test coverage includes:
+
+Header parsing
+Protocol validation
+Invalid packet detection
+Sequence wraparound
+PCM extraction
+Amplitude calculations
+Playback integration
+
+Current test status:
+
+18 passed
+0 failed
+
+Real Device Validation
+
+The project has been tested on:
+
+Windows PC
+    ↓
+Android Phone
+
+
+using actual hardware.
+
+Verified:
+
+✅ Packet reception
+
+✅ Protocol parsing
+
+✅ PCM extraction
+
+✅ Audio level monitoring
+
+✅ AudioTrack playback
+
+✅ End-to-end audio reproduction
+
+Network Observations
+5 GHz Wi‑Fi
+
+Observed:
+
+Stable playback
+Minimal audible artifacts
+Very low packet disorder
+Consistent synchronization
+
+Performance remained good even under weak signal conditions.
+
+2.4 GHz Wi‑Fi
+
+Observed:
+
+Increased packet jitter
+Occasional out-of-order delivery
+Audible artifacts under some network conditions
+Device Hotspots
+
+Testing with laptop and mobile hotspots showed good performance and reduced contention compared to shared networks.
+
+Known Limitations
+
+Current design intentionally prioritizes simplicity and low latency.
+
+Not currently implemented:
+
+Jitter buffer
+Packet reordering buffer
+Packet loss concealment
+Adaptive buffering
+Resampling
+Compression (Opus/AAC/etc.)
+Clock synchronization
+Latency compensation
+
+As a result, performance may vary under networks exhibiting significant packet jitter or packet reordering.
+
+Future Improvements
+Playback Stability
+Fixed-size jitter buffer
+Packet reordering queue
+Packet loss handling
+Measurement
+End-to-end latency instrumentation
+Network RTT monitoring
+Playback buffer occupancy visualization
+Transmitter
+Dedicated desktop UI
+Audio device selection
+Stream statistics dashboard
+Audio Enhancements
+Optional Opus codec mode
+Adaptive buffering
+Sample-rate conversion
+Technologies Used
+Windows
+C++
+WASAPI Loopback
+Winsock UDP
+Android
+Kotlin
+Coroutines
+StateFlow
+Jetpack Compose
+AudioTrack
+Networking
+UDP
+Custom Binary Protocol
+IPv4 LAN Communication
+Project Motivation
+
+The project was created to explore practical applications of:
+
+Digital Signal Processing
+Audio Systems
+Computer Networks
+Communication Systems
+Real-Time Streaming
+Protocol Design
+
+while building a complete end-to-end system from scratch.
+
+Project Status
+Status: Working Prototype
+
+
+Current capability:
+
+Windows System Audio
+           ↓
+      UDP Transport
+           ↓
+    Android Playback
+           ↓
+   Real-Time Monitoring
+
+
+End-to-end streaming and playback have been successfully demonstrated on physical hardware. 🚀
